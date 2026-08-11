@@ -1,43 +1,122 @@
 <!DOCTYPE html>
+
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Polarity — Co-op Charge Puzzle</title>
-<link rel="stylesheet" href="style.css">
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Polarity — Co-op Charge Puzzle</title>
+
+    <link
+        rel="stylesheet"
+        href="./style.css"
+    >
+
 </head>
+
+
 <body>
 
-  <div id="hud">
-    <div class="hud-panel" id="hud-p1">
-      <span class="hud-label">P1 · WASD</span>
-      <span class="hud-charge" id="charge-p1">0</span>
-    </div>
-    <div class="hud-center">
-      <span id="level-name">LEVEL 1</span>
-      <span id="objective-text">Reach the target charge to open the door</span>
-    </div>
-    <div class="hud-panel" id="hud-p2">
-      <span class="hud-label">P2 · ARROWS</span>
-      <span class="hud-charge" id="charge-p2">0</span>
-    </div>
-  </div>
+    <div id="hud">
 
-  <canvas id="game"></canvas>
+        <div
+            class="hud-panel"
+            id="hud-p1"
+        >
 
-  <div id="overlay" class="hidden">
-    <div id="overlay-box">
-      <h1 id="overlay-title">Polarity</h1>
-      <p id="overlay-text">A 2-player co-op charge puzzle sandbox.</p>
-      <button id="overlay-btn">Start Level 1</button>
+            <span class="hud-label">
+                P1 · WASD
+            </span>
+
+            <span
+                class="hud-charge"
+                id="charge-p1"
+            >
+                0
+            </span>
+
+        </div>
+
+
+        <div class="hud-center">
+
+            <span id="level-name">
+                LEVEL 1
+            </span>
+
+            <span id="objective-text">
+                Collect charge to open the gate.
+            </span>
+
+        </div>
+
+
+        <div
+            class="hud-panel"
+            id="hud-p2"
+        >
+
+            <span class="hud-label">
+                P2 · ARROWS
+            </span>
+
+            <span
+                class="hud-charge"
+                id="charge-p2"
+            >
+                0
+            </span>
+
+        </div>
+
     </div>
-  </div>
 
-  <script src="js/input.js"></script>
-  <script src="js/physics.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/main.js"></script>
+
+    <canvas id="game"></canvas>
+
+
+    <div
+        id="overlay"
+        class="hidden"
+    >
+
+        <div id="overlay-box">
+
+            <h1 id="overlay-title">
+                Polarity
+            </h1>
+
+            <p id="overlay-text">
+                A 2-player co-op charge puzzle.
+            </p>
+
+            <button id="overlay-btn">
+                Start Level 1
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- IMPORTANT: ORDER MATTERS -->
+     <script src="./js/input.js"></script>
+    <script src="./js/physics.js"></script>
+
+    <script src="./js/player.js"></script>
+
+    <script src="./js/entities.js"></script>
+
+    <script src="./js/levels.js"></script>
+
+    <script src="./js/main.js"></script>
+
 </body>
+
 </html>
