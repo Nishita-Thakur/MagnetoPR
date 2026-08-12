@@ -9,10 +9,14 @@
 
 class Orb {
 
-    constructor(x, y, value) {
+    // displayLabel: if set, shown instead of the real charge
+    // value (e.g. "#3" for a mystery serial-numbered orb whose
+    // actual value the player only learns once they collect it).
+    constructor(x, y, value, displayLabel = null) {
         this.x = x;
         this.y = y;
         this.value = value;
+        this.displayLabel = displayLabel;
         this.radius = 10;
         this.collected = false;
         this.pulse = Math.random() * Math.PI * 2;
@@ -68,7 +72,9 @@ class Orb {
         ctx.textBaseline = "middle";
 
         ctx.fillText(
-            this.value > 0 ? `+${this.value}` : `${this.value}`,
+            this.displayLabel !== null
+                ? this.displayLabel
+                : (this.value > 0 ? `+${this.value}` : `${this.value}`),
             this.x,
             this.y
         );
@@ -107,31 +113,27 @@ class Wall {
 
 class Door {
 
-    constructor(x, y, w, h, target) {
+    // config:
+    //   { mode: "target", target: 6 }
+    //     -> opens if P1 == target, OR P2 == target, OR P1+P2 == target
+    //   { mode: "equal" }
+    //     -> opens once P1 and P2 hold the exact same (nonzero) charge
+    constructor(x, y, w, h, config) {
 
         this.x = x;
         this.y = y;
         this.w = w;
         this.h = h;
 
-        // Charge total needed — configurable per level.
-        this.target = target;
+        this.mode = config.mode;
+        this.target = config.target ?? null;
 
         this.open = false;
     }
 
 
     // --------------------------------------------------------
-    // GATE CONDITION
-    //
-    // Opens if:
-    //   P1 = target
-    //   OR
-    //   P2 = target
-    //   OR
-    //   P1 + P2 = target
-    //
-    // Once opened, it STAYS open.
+    // GATE CONDITION — once opened, it STAYS open.
     // --------------------------------------------------------
 
     checkCondition(p1, p2) {
@@ -140,12 +142,21 @@ class Door {
             return true;
         }
 
-        const p1HasTarget = p1.charge === this.target;
-        const p2HasTarget = p2.charge === this.target;
-        const combinedIsTarget = p1.charge + p2.charge === this.target;
+        if (this.mode === "target") {
 
-        if (p1HasTarget || p2HasTarget || combinedIsTarget) {
-            this.open = true;
+            const p1HasTarget = p1.charge === this.target;
+            const p2HasTarget = p2.charge === this.target;
+            const combinedIsTarget = p1.charge + p2.charge === this.target;
+
+            if (p1HasTarget || p2HasTarget || combinedIsTarget) {
+                this.open = true;
+            }
+
+        } else if (this.mode === "equal") {
+
+            if (p1.charge > 0 && p1.charge === p2.charge) {
+                this.open = true;
+            }
         }
 
         return this.open;

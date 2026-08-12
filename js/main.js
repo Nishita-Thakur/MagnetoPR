@@ -14,8 +14,11 @@ const chargeP1El = document.getElementById("charge-p1");
 const chargeP2El = document.getElementById("charge-p2");
 const levelNameEl = document.getElementById("level-name");
 const objectiveEl = document.getElementById("objective-text");
+const levelTimerEl = document.getElementById("level-timer");
+const retryBtn = document.getElementById("retry-btn");
 
 const overlay = document.getElementById("overlay");
+const overlayBox = document.getElementById("overlay-box");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayText = document.getElementById("overlay-text");
 const overlayBtn = document.getElementById("overlay-btn");
@@ -27,10 +30,12 @@ canvas.height = WORLD_H;
 let levelIndex = 0;
 let level = null;
 
+let timeRemaining = 0;
+
 let p1 = new Player(0, 0, "#3d6fd6", "P1");
 let p2 = new Player(0, 0, "#e0e6ee", "P2");
 
-// "menu" | "playing" | "levelComplete" | "gameComplete"
+// "menu" | "playing" | "levelComplete" | "gameComplete" | "timeUp"
 let state = "menu";
 
 // --------------------------------------------------------------
@@ -78,27 +83,74 @@ function loadLevel(index) {
     levelNameEl.textContent = def.name;
     objectiveEl.textContent = def.objective;
 
+    // A brand-new level gets a fresh clock at its own time limit.
+    timeRemaining = def.timeLimit;
+
     updateHUD();
 }
+
+// --------------------------------------------------------------
+// RETRY — rebuilds the current level's layout (players, orbs,
+// gate, key, terminal all reset) but deliberately does NOT
+// touch timeRemaining. The clock just keeps running.
+// --------------------------------------------------------------
+
+function retryLevel() {
+
+    if (!level) return;
+
+    const def = Levels[levelIndex];
+    level = def.build();
+
+    p1.reset(level.p1Start.x, level.p1Start.y);
+    p2.reset(level.p2Start.x, level.p2Start.y);
+
+    updateHUD();
+}
+
+retryBtn.addEventListener("click", () => {
+    if (state === "playing") {
+        retryLevel();
+    }
+});
 
 function updateHUD() {
     chargeP1El.textContent = p1.charge;
     chargeP2El.textContent = p2.charge;
 }
 
+function formatTime(seconds) {
+
+    const s = Math.max(0, Math.ceil(seconds));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+
+    return `${m}:${rem.toString().padStart(2, "0")}`;
+}
+
+function updateTimerDisplay() {
+
+    levelTimerEl.textContent = formatTime(timeRemaining);
+    levelTimerEl.classList.toggle("low-time", timeRemaining <= 15 && timeRemaining > 0);
+}
+
 // --------------------------------------------------------------
 // OVERLAY HELPERS
 // --------------------------------------------------------------
 
-function showOverlay(title, text, btnLabel) {
+function showOverlay(title, text, btnLabel, variant = "default") {
     overlayTitle.textContent = title;
     overlayText.textContent = text;
     overlayBtn.textContent = btnLabel;
     overlay.classList.remove("hidden");
+    overlayBox.classList.toggle("overlay-fail", variant === "fail");
+    retryBtn.classList.add("hidden");
 }
 
 function hideOverlay() {
     overlay.classList.add("hidden");
+    overlayBox.classList.remove("overlay-fail");
+    retryBtn.classList.remove("hidden");
 }
 
 overlayBtn.addEventListener("click", () => {
@@ -128,6 +180,15 @@ overlayBtn.addEventListener("click", () => {
         return;
     }
 
+    if (state === "timeUp") {
+        // Failure sends the players back to Level 1 entirely,
+        // with a fresh clock for that level.
+        state = "playing";
+        loadLevel(0);
+        hideOverlay();
+        return;
+    }
+
     if (state === "gameComplete") {
         state = "playing";
         loadLevel(0);
@@ -139,9 +200,27 @@ overlayBtn.addEventListener("click", () => {
 // UPDATE
 // --------------------------------------------------------------
 
-function update() {
+function update(dt) {
 
     if (state !== "playing" || !level) return;
+
+    timeRemaining -= dt;
+
+    if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        updateTimerDisplay();
+
+        state = "timeUp";
+        showOverlay(
+            "Circuit Failed",
+            "The clock ran out before both terminals lit up. The charge dissipated — try the sequence again from the start.",
+            "Replay from Level 1",
+            "fail"
+        );
+        return;
+    }
+
+    updateTimerDisplay();
 
     const v1 = Input.p1Vector();
     const v2 = Input.p2Vector();
@@ -260,8 +339,16 @@ function drawGrid() {
 // LOOP
 // --------------------------------------------------------------
 
-function loop() {
-    update();
+let lastFrameTime = null;
+
+function loop(timestamp) {
+
+    if (lastFrameTime === null) lastFrameTime = timestamp;
+
+    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
+    lastFrameTime = timestamp;
+
+    update(dt);
     draw();
     requestAnimationFrame(loop);
 }

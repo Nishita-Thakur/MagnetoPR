@@ -22,6 +22,32 @@ function perimeterWalls() {
 const GATE_X = 470;
 const GATE_W = 22;
 
+// --------------------------------------------------------------
+// MYSTERY SERIAL-NUMBERED ORBS
+// Each orb only shows its serial number (#1, #2, #3...) — its
+// real charge value follows a progression the players have to
+// work out for themselves by collecting orbs and watching their
+// charge totals change.
+//
+// kind: "AP" -> value = a + (serial - 1) * d
+// kind: "GP" -> value = a * r ^ (serial - 1)
+// --------------------------------------------------------------
+
+function buildProgressionOrbs(positions, kind, a, step) {
+
+    return positions.map((pos, i) => {
+
+        const serial = i + 1;
+
+        const value =
+            kind === "AP"
+                ? a + (serial - 1) * step
+                : a * Math.pow(step, serial - 1);
+
+        return new Orb(pos.x, pos.y, value, `#${serial}`);
+    });
+}
+
 const Levels = [
 
     // --------------------------------------------------------
@@ -30,6 +56,7 @@ const Levels = [
     {
         name: "LEVEL 1",
         objective: "Collect charge (P1=6, P2=6, or combined=6) to open the gate.",
+        timeLimit: 60,
         target: 6,
         build() {
             return {
@@ -47,7 +74,10 @@ const Levels = [
                     new Orb(380, 440, 1),
                     new Orb(140, 270, 1)
                 ],
-                door: new Door(GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2, 6),
+                door: new Door(
+                    GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2,
+                    { mode: "target", target: 6 }
+                ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
                 p1Start: { x: 60, y: 240 },
@@ -57,12 +87,15 @@ const Levels = [
     },
 
     // --------------------------------------------------------
-    // LEVEL 2 — Arithmetic Progression orbs: 1,2,3,4,5,6
+    // LEVEL 2 — Mystery orbs, Arithmetic Progression
+    // Orbs only show a serial number. Real values follow
+    // value = 2 + (serial-1)*2  ->  2, 4, 6, 8, 10, 12
+    // Gate opens once P1's total charge equals P2's total charge.
     // --------------------------------------------------------
     {
         name: "LEVEL 2",
-        objective: "AP orbs (1,2,3,4,5,6) — combine any subset so P1, P2, or their sum hits 10.",
-        target: 10,
+        objective: "Orbs are numbered, not valued — each hides an AP. Match P1's and P2's charge exactly to open the gate.",
+        timeLimit: 90,
         build() {
             return {
                 walls: [
@@ -71,15 +104,23 @@ const Levels = [
                     new Wall(150, 320, 20, 180),
                     new Wall(300, 200, 20, 140)
                 ],
-                orbs: [
-                    new Orb(100, 90, 1),
-                    new Orb(220, 90, 2),
-                    new Orb(100, 450, 3),
-                    new Orb(220, 450, 4),
-                    new Orb(380, 90, 5),
-                    new Orb(380, 450, 6)
-                ],
-                door: new Door(GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2, 10),
+                orbs: buildProgressionOrbs(
+                    [
+                        { x: 100, y: 90 },
+                        { x: 220, y: 90 },
+                        { x: 100, y: 450 },
+                        { x: 220, y: 450 },
+                        { x: 380, y: 90 },
+                        { x: 380, y: 450 }
+                    ],
+                    "AP",
+                    2,  // first term
+                    2   // common difference
+                ),
+                door: new Door(
+                    GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2,
+                    { mode: "equal" }
+                ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
                 p1Start: { x: 60, y: 240 },
@@ -89,12 +130,15 @@ const Levels = [
     },
 
     // --------------------------------------------------------
-    // LEVEL 3 — Geometric Progression orbs: 1,2,4,8
+    // LEVEL 3 — Mystery orbs, Geometric Progression
+    // Orbs only show a serial number. Real values follow
+    // value = 1 * 2^(serial-1)  ->  1, 2, 4, 8
+    // Gate opens once P1's total charge equals P2's total charge.
     // --------------------------------------------------------
     {
         name: "LEVEL 3",
-        objective: "GP orbs (1,2,4,8) — combine any subset so P1, P2, or their sum hits 12.",
-        target: 12,
+        objective: "Same mystery-serial trick, now a GP. Match P1's and P2's charge exactly to open the gate.",
+        timeLimit: 90,
         build() {
             return {
                 walls: [
@@ -105,16 +149,21 @@ const Levels = [
                     new Wall(380, 40, 20, 140),
                     new Wall(380, 360, 20, 140)
                 ],
-                orbs: [
-                    new Orb(80, 90, 1),
-                    new Orb(80, 450, 2),
-                    new Orb(190, 270, 4),
-                    new Orb(320, 90, 8),
-                    // A couple of decoys so the AP/GP choice matters
-                    new Orb(320, 450, 1),
-                    new Orb(420, 270, 2)
-                ],
-                door: new Door(GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2, 12),
+                orbs: buildProgressionOrbs(
+                    [
+                        { x: 80, y: 90 },
+                        { x: 80, y: 450 },
+                        { x: 190, y: 270 },
+                        { x: 320, y: 90 }
+                    ],
+                    "GP",
+                    1,  // first term
+                    2   // common ratio
+                ),
+                door: new Door(
+                    GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2,
+                    { mode: "equal" }
+                ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
                 p1Start: { x: 60, y: 240 },
