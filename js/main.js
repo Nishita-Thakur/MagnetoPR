@@ -144,12 +144,14 @@ function showOverlay(title, text, btnLabel, variant = "default") {
     overlayBtn.textContent = btnLabel;
     overlay.classList.remove("hidden");
     overlayBox.classList.toggle("overlay-fail", variant === "fail");
+    overlayBox.classList.toggle("overlay-win", variant === "win");
     retryBtn.classList.add("hidden");
 }
 
 function hideOverlay() {
     overlay.classList.add("hidden");
     overlayBox.classList.remove("overlay-fail");
+    overlayBox.classList.remove("overlay-win");
     retryBtn.classList.remove("hidden");
 }
 
@@ -172,9 +174,10 @@ overlayBtn.addEventListener("click", () => {
         } else {
             state = "gameComplete";
             showOverlay(
-                "All Circuits Complete",
-                "You and your partner powered every terminal. Well played.",
-                "Play Again"
+                "You Won The Game!",
+                "Every terminal powered, every gate cracked. Flawless co-op run.",
+                "Replay",
+                "win"
             );
         }
         return;
@@ -238,8 +241,8 @@ function update(dt) {
     Physics.clampToWorld(p1, WORLD_W, WORLD_H);
     Physics.clampToWorld(p2, WORLD_W, WORLD_H);
 
-    p1.update();
-    p2.update();
+    p1.update(dt);
+    p2.update(dt);
 
     // Orb collection
     for (const orb of level.orbs) {
@@ -250,8 +253,25 @@ function update(dt) {
 
     updateHUD();
 
+    // Monsters (Level 3): slow chasers that drain charge and
+    // knock a caught player back to their start on contact.
+    if (level.monsters) {
+        for (const monster of level.monsters) {
+
+            monster.update(dt, [p1, p2], wallList);
+
+            const hitsP1 = Math.hypot(p1.x - monster.x, p1.y - monster.y) < p1.radius + monster.radius;
+            const hitsP2 = Math.hypot(p2.x - monster.x, p2.y - monster.y) < p2.radius + monster.radius;
+
+            if (hitsP1) p1.hit();
+            if (hitsP2) p2.hit();
+        }
+        updateHUD();
+    }
+
     // Gate condition
-    level.door.checkCondition(p1, p2);
+    const anyOrbCollected = level.orbs.some((o) => o.collected);
+    level.door.checkCondition(p1, p2, { anyOrbCollected });
 
     // Co-op key — only meaningful once players can reach it,
     // but the check itself is always safe to run.
@@ -298,6 +318,10 @@ function draw() {
     for (const orb of level.orbs) orb.draw(ctx);
 
     level.key.draw(ctx);
+
+    if (level.monsters) {
+        for (const monster of level.monsters) monster.draw(ctx);
+    }
 
     const bothInGoal =
         level.key.collected &&

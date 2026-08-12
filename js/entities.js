@@ -118,6 +118,10 @@ class Door {
     //     -> opens if P1 == target, OR P2 == target, OR P1+P2 == target
     //   { mode: "equal" }
     //     -> opens once P1 and P2 hold the exact same (nonzero) charge
+    //   { mode: "combinedTarget", target: 36 }
+    //     -> opens once P1's charge + P2's charge == target
+    //        (requires at least one orb to have been collected,
+    //        so a target of 0 can't trivially trigger at 0+0)
     constructor(x, y, w, h, config) {
 
         this.x = x;
@@ -134,9 +138,10 @@ class Door {
 
     // --------------------------------------------------------
     // GATE CONDITION — once opened, it STAYS open.
+    // context.anyOrbCollected is only required by "combinedTarget".
     // --------------------------------------------------------
 
-    checkCondition(p1, p2) {
+    checkCondition(p1, p2, context = {}) {
 
         if (this.open) {
             return true;
@@ -155,6 +160,15 @@ class Door {
         } else if (this.mode === "equal") {
 
             if (p1.charge > 0 && p1.charge === p2.charge) {
+                this.open = true;
+            }
+
+        } else if (this.mode === "combinedTarget") {
+
+            if (
+                context.anyOrbCollected &&
+                p1.charge + p2.charge === this.target
+            ) {
                 this.open = true;
             }
         }
@@ -333,5 +347,99 @@ class Goal {
         ctx.font = "10px Consolas, monospace";
         ctx.fillStyle = "#9aa7b8";
         ctx.fillText("POWER TERMINAL", cx, this.y + this.h + 18);
+    }
+}
+
+
+// ============================================================
+// MONSTER
+// Slow, wall-aware chaser. Touching a player drains their
+// charge and sends them back to their start point, with a
+// brief invulnerability window afterward.
+// ============================================================
+
+class Monster {
+
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = 13;
+        this.speed = 1.8; // deliberately slower than player speed
+        this._mouth = 0;
+        this._facing = 1;
+    }
+
+    // Chases whichever player is currently nearer, sliding
+    // along walls via the same collision system players use.
+    update(dt, players, walls) {
+
+        let target = players[0];
+        let bestDist = Infinity;
+
+        for (const p of players) {
+            const d = Math.hypot(p.x - this.x, p.y - this.y);
+            if (d < bestDist) {
+                bestDist = d;
+                target = p;
+            }
+        }
+
+        const dx = target.x - this.x;
+        const dy = target.y - this.y;
+        const len = Math.hypot(dx, dy) || 1;
+
+        const vx = (dx / len) * this.speed;
+        const vy = (dy / len) * this.speed;
+
+        if (vx !== 0) this._facing = vx > 0 ? 1 : -1;
+
+        Physics.moveEntity(this, vx, vy, walls);
+
+        this._mouth += dt * 8;
+    }
+
+    draw(ctx) {
+
+        const openness = (Math.sin(this._mouth) + 1) / 2; // 0..1
+        const mouthAngle = 0.15 + openness * 0.55;
+
+        const baseAngle = this._facing > 0 ? 0 : Math.PI;
+
+        ctx.save();
+
+        // Faint danger glow
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius + 5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(217,112,79,0.14)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.arc(
+            this.x,
+            this.y,
+            this.radius,
+            baseAngle + mouthAngle,
+            baseAngle - mouthAngle + Math.PI * 2
+        );
+        ctx.closePath();
+
+        ctx.fillStyle = "#d9704f";
+        ctx.fill();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#eef2f7";
+        ctx.stroke();
+
+        // Eye
+        const eyeX = this.x + Math.cos(baseAngle + Math.PI / 2) * 4;
+        const eyeY = this.y - this.radius * 0.4;
+
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 2, 0, Math.PI * 2);
+        ctx.fillStyle = "#0d1117";
+        ctx.fill();
+
+        ctx.restore();
     }
 }

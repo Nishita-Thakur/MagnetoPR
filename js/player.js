@@ -20,6 +20,12 @@ class Player {
         // For a small squash/stretch juice effect when charge
         // changes.
         this._pulse = 0;
+
+        // Brief invulnerability after a monster hit so contact
+        // doesn't repeatedly re-trigger every frame.
+        this.invulnerableTimer = 0;
+        this.startX = x;
+        this.startY = y;
     }
 
     addCharge(value) {
@@ -30,19 +36,44 @@ class Player {
     reset(x, y) {
         this.x = x;
         this.y = y;
+        this.startX = x;
+        this.startY = y;
         this.charge = 0;
         this._pulse = 0;
+        this.invulnerableTimer = 0;
     }
 
-    update() {
+    // Called when a monster catches this player: drains charge
+    // and sends them back to their level start point.
+    hit() {
+        if (this.invulnerableTimer > 0) return;
+
+        this.charge = 0;
+        this.x = this.startX;
+        this.y = this.startY;
+        this.invulnerableTimer = 1.5;
+        this._pulse = 1;
+    }
+
+    update(dt) {
         if (this._pulse > 0) {
             this._pulse = Math.max(0, this._pulse - 0.04);
+        }
+        if (this.invulnerableTimer > 0) {
+            this.invulnerableTimer = Math.max(0, this.invulnerableTimer - (dt || 0));
         }
     }
 
     draw(ctx) {
 
         const bump = 1 + this._pulse * 0.35;
+
+        ctx.save();
+
+        if (this.invulnerableTimer > 0) {
+            // Flicker while briefly invulnerable after a hit.
+            ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(this.invulnerableTimer * 12));
+        }
 
         // Outer glow
         ctx.beginPath();
@@ -72,5 +103,7 @@ class Player {
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
         ctx.fillText(this.label, this.x, this.y - this.radius - 10);
+
+        ctx.restore();
     }
 }

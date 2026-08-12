@@ -281,3 +281,46 @@ canvas#game {
     0% { transform: scale(0.94); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
 }
+
+/* ============================================================
+   WIN VARIANT — shown after the final terminal is powered.
+   Celebratory gold accent, same panel shape as the rest.
+   ============================================================ */
+
+#overlay-box.overlay-win {
+    border-color: #6b5a2a;
+    box-shadow:
+        0 0 0 1px rgba(217,181,79,0.3) inset,
+        0 0 80px rgba(217,181,79,0.18),
+        0 20px 60px rgba(0,0,0,0.6);
+    animation: win-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+#overlay-box.overlay-win #overlay-title {
+    color: #f2d98a;
+    text-shadow: 0 0 30px rgba(217,181,79,0.6);
+}
+
+#overlay-box.overlay-win #overlay-title::before {
+    content: "★ ";
+}
+
+#overlay-box.overlay-win #overlay-title::after {
+    content: " ★";
+}
+
+#overlay-box.overlay-win #overlay-btn {
+    background: #6b5a2a;
+    border-color: #d9b54f;
+}
+
+#overlay-box.overlay-win #overlay-btn:hover {
+    background: #d9b54f;
+    color: #05070a;
+    box-shadow: 0 0 24px rgba(217,181,79,0.5);
+}
+
+@keyframes win-in {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
