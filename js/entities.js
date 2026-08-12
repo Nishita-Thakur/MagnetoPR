@@ -19,6 +19,7 @@ class Orb {
         this.displayLabel = displayLabel;
         this.radius = 10;
         this.collected = false;
+        this.collectedBy = null;
         this.pulse = Math.random() * Math.PI * 2;
     }
 
@@ -38,12 +39,21 @@ class Orb {
         if (distance < player.radius + this.radius) {
 
             this.collected = true;
+            this.collectedBy = player;
             player.addCharge(this.value);
 
             return true;
         }
 
         return false;
+    }
+
+    // Puts the orb back into play, uncounted — used when a
+    // monster drains the player who was holding its charge, so
+    // that charge isn't permanently lost from the puzzle.
+    release() {
+        this.collected = false;
+        this.collectedBy = null;
     }
 
     draw(ctx) {
@@ -115,13 +125,19 @@ class Door {
 
     // config:
     //   { mode: "target", target: 6 }
-    //     -> opens if P1 == target, OR P2 == target, OR P1+P2 == target
+    //     -> opens once P1's charge + P2's charge combined == target
+    //        (both players must individually hold nonzero charge —
+    //        positive or negative, just not exactly 0 — so a single
+    //        player can't hit the target alone while the other sits
+    //        idle)
     //   { mode: "equal" }
-    //     -> opens once P1 and P2 hold the exact same (nonzero) charge
+    //     -> opens once P1 and P2 hold the exact same charge, and
+    //        that shared charge is nonzero
     //   { mode: "combinedTarget", target: 36 }
-    //     -> opens once P1's charge + P2's charge == target
-    //        (requires at least one orb to have been collected,
-    //        so a target of 0 can't trivially trigger at 0+0)
+    //     -> opens once P1's charge + P2's charge == target, with
+    //        both players individually nonzero (requires at least
+    //        one orb to have been collected, so a target of 0 can't
+    //        trivially trigger at 0+0)
     constructor(x, y, w, h, config) {
 
         this.x = x;
@@ -137,40 +153,38 @@ class Door {
 
 
     // --------------------------------------------------------
-    // GATE CONDITION — once opened, it STAYS open.
+    // GATE CONDITION — re-checked live every call, so the gate
+    // can open and close again as charge changes.
     // context.anyOrbCollected is only required by "combinedTarget".
     // --------------------------------------------------------
 
     checkCondition(p1, p2, context = {}) {
 
-        if (this.open) {
-            return true;
-        }
-
+        // Re-evaluated fresh every call (not sticky) — the gate
+        // opens AND closes live as charge changes, so collecting
+        // or losing charge after the fact can shut it again.
         if (this.mode === "target") {
 
-            const p1HasTarget = p1.charge === this.target;
-            const p2HasTarget = p2.charge === this.target;
-            const combinedIsTarget = p1.charge + p2.charge === this.target;
-
-            if (p1HasTarget || p2HasTarget || combinedIsTarget) {
-                this.open = true;
-            }
+            // Both players must individually hold nonzero charge
+            // (positive or negative, just not exactly 0) — one
+            // player parked at 0 while the other carries the whole
+            // target no longer opens it.
+            this.open =
+                p1.charge !== 0 &&
+                p2.charge !== 0 &&
+                p1.charge + p2.charge === this.target;
 
         } else if (this.mode === "equal") {
 
-            if (p1.charge > 0 && p1.charge === p2.charge) {
-                this.open = true;
-            }
+            this.open = p1.charge !== 0 && p1.charge === p2.charge;
 
         } else if (this.mode === "combinedTarget") {
 
-            if (
+            this.open =
+                p1.charge !== 0 &&
+                p2.charge !== 0 &&
                 context.anyOrbCollected &&
-                p1.charge + p2.charge === this.target
-            ) {
-                this.open = true;
-            }
+                p1.charge + p2.charge === this.target;
         }
 
         return this.open;
@@ -360,17 +374,25 @@ class Goal {
 
 class Monster {
 
-    constructor(x, y) {
+    constructor(x, y, avoidPoints = []) {
         this.x = x;
         this.y = y;
-        this.radius = 13;
-        this.speed = 1.8; // deliberately slower than player speed
+        this.radius = 10; // smaller than before so it doesn't wedge/glitch in tight corridors
+        this.speed = 1.05; // deliberately slower than player speed (slowed further so it's easier to dodge in tight corridors)
         this._mouth = 0;
         this._facing = 1;
+
+        // Points (e.g. player spawn locations) this monster is
+        // gently kept away from, so it can never camp on a
+        // player's respawn spot and re-trigger hits in a loop.
+        this.avoidPoints = avoidPoints;
+        this.safeRadius = 70;
     }
 
     // Chases whichever player is currently nearer, sliding
     // along walls via the same collision system players use.
+    // Movement is scaled by dt (relative to a 60fps baseline)
+    // so chase speed stays consistent regardless of frame rate.
     update(dt, players, walls) {
 
         let target = players[0];
@@ -388,12 +410,31 @@ class Monster {
         const dy = target.y - this.y;
         const len = Math.hypot(dx, dy) || 1;
 
-        const vx = (dx / len) * this.speed;
-        const vy = (dy / len) * this.speed;
+        const frameScale = dt * 60;
+
+        const vx = (dx / len) * this.speed * frameScale;
+        const vy = (dy / len) * this.speed * frameScale;
 
         if (vx !== 0) this._facing = vx > 0 ? 1 : -1;
 
         Physics.moveEntity(this, vx, vy, walls);
+
+        // Push back out of any spawn safe-zone it wandered into.
+        // Routed through Physics.moveEntity (as a movement delta,
+        // rather than setting x/y directly) so the push itself gets
+        // checked against the walls too — otherwise the monster
+        // could be shoved straight into a wall and glitch/stick
+        // right at the edge of the safe zone.
+        for (const point of this.avoidPoints) {
+            const d = Math.hypot(this.x - point.x, this.y - point.y);
+            if (d < this.safeRadius) {
+                const nx = (this.x - point.x) / (d || 1);
+                const ny = (this.y - point.y) / (d || 1);
+                const pushX = point.x + nx * this.safeRadius - this.x;
+                const pushY = point.y + ny * this.safeRadius - this.y;
+                Physics.moveEntity(this, pushX, pushY, walls);
+            }
+        }
 
         this._mouth += dt * 8;
     }

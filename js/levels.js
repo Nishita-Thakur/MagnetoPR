@@ -41,12 +41,12 @@ const Levels = [
 
     // --------------------------------------------------------
     // LEVEL 1 — a wide spread of orbs with mixed positive and
-    // negative values. Players pick whichever combination sums
-    // to 6 for P1, P2, or the two combined.
+    // negative values. Both players need charge > 0, and their
+    // COMBINED total must hit 6.
     // --------------------------------------------------------
     {
         name: "LEVEL 1",
-        objective: "Orbs carry mixed +/- values — collect a combination so P1, P2, or their combined total hits 6.",
+        objective: "Orbs carry mixed +/- values — both players need nonzero charge (positive or negative), and P1 + P2's combined charge must equal exactly 6.",
         timeLimit: 60,
         build() {
             return {
@@ -59,10 +59,10 @@ const Levels = [
                 orbs: [
                     new Orb(70, 70, 3),
                     new Orb(70, 470, -2),
-                    new Orb(140, 270, 5),
-                    new Orb(60, 270, 1),
-                    new Orb(160, 400, 6),
-                    new Orb(230, 270, -5),
+                    new Orb(140, 270, 4),
+                    new Orb(300, 90, 1),
+                    new Orb(160, 400, 4),
+                    new Orb(230, 270, -4),
                     new Orb(260, 90, -4),
                     new Orb(260, 460, 2),
                     new Orb(380, 80, -1),
@@ -76,8 +76,8 @@ const Levels = [
                 ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
-                p1Start: { x: 60, y: 240 },
-                p2Start: { x: 60, y: 300 }
+                p1Start: { x: 50, y: 230 },
+                p2Start: { x: 85, y: 230 }
             };
         }
     },
@@ -85,12 +85,12 @@ const Levels = [
     // --------------------------------------------------------
     // LEVEL 2 — Mystery orbs, Arithmetic Progression.
     // Hidden values: 2, 4, 6, 8, 10, 12, 14, 16
-    // Gate opens once P1's charge + P2's charge combined == 36
-    // (e.g. 2+4+14+16, or 6+8+10+12 — any split works).
+    // Gate opens once P1's charge and P2's charge are equal to
+    // each other and both greater than 0.
     // --------------------------------------------------------
     {
         name: "LEVEL 2",
-        objective: "8 numbered orbs hide an AP (common difference 2). Get P1 + P2's combined charge to exactly 36.",
+        objective: "8 numbered orbs hide an AP (common difference 2). Both players need nonzero charge, and their charge must become exactly equal to open the gate.",
         timeLimit: 90,
         build() {
             return {
@@ -116,12 +116,12 @@ const Levels = [
                 ),
                 door: new Door(
                     GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2,
-                    { mode: "combinedTarget", target: 36 }
+                    { mode: "equal" }
                 ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
-                p1Start: { x: 60, y: 240 },
-                p2Start: { x: 60, y: 300 }
+                p1Start: { x: 50, y: 230 },
+                p2Start: { x: 85, y: 230 }
             };
         }
     },
@@ -129,30 +129,43 @@ const Levels = [
     // --------------------------------------------------------
     // LEVEL 3 — Mystery orbs, signed progression.
     // Hidden values: -8, -4, -2, 2, 4, 8
-    // Gate opens once P1 + P2's combined charge == 0.
-    // A proper maze layout, patrolled by two slow chaser
-    // monsters — get hit and you're drained back to your start.
+    // Gate opens once P1's charge and P2's charge are equal to
+    // each other and both greater than 0. A proper maze layout,
+    // patrolled by two slow chaser monsters — get hit and you're
+    // drained back to your start.
     // --------------------------------------------------------
     {
         name: "LEVEL 3",
-        objective: "6 numbered orbs hide -8,-4,-2,2,4,8. Get P1 + P2's combined charge to exactly 0 — and dodge the chasers.",
-        timeLimit: 90,
+        objective: "6 numbered orbs hide -8,-4,-2,2,4,8. Both players need nonzero charge, and their charge must become exactly equal to open the gate — dodge the chasers.",
+        timeLimit: 120,
         build() {
+
+            const p1Start = { x: 50, y: 230 };
+            const p2Start = { x: 85, y: 230 };
+            const spawnPoints = [p1Start, p2Start];
+
             return {
                 walls: [
                     ...perimeterWalls(),
 
                     // Maze corridors (left play area, before the gate)
                     new Wall(110, 24, 20, 150),
-                    new Wall(110, 250, 20, 150),
+                    new Wall(110, 260, 20, 150),
                     new Wall(200, 90, 20, 150),
                     new Wall(200, 330, 20, 150),
                     new Wall(290, 24, 20, 130),
                     new Wall(290, 230, 20, 180),
                     new Wall(380, 90, 20, 130),
                     new Wall(380, 310, 20, 180),
-                    new Wall(150, 210, 90, 20),
-                    new Wall(320, 300, 90, 20)
+                    // These two connector walls used to start right
+                    // at x150/x320, leaving only a ~28px diagonal gap
+                    // to the wall segment above/left of them — almost
+                    // exactly a player's diameter, so it was borderline
+                    // impassable and easy to get stuck against. Pulled
+                    // in by 20px on the open side to open that corner
+                    // up to a clean 50px gap.
+                    new Wall(170, 210, 70, 20),
+                    new Wall(340, 300, 70, 20)
                 ],
                 orbs: buildSerialOrbs(
                     [
@@ -166,17 +179,17 @@ const Levels = [
                     [-8, -4, -2, 2, 4, 8]
                 ),
                 monsters: [
-                    new Monster(250, 270),
-                    new Monster(410, 100)
+                    new Monster(250, 270, spawnPoints),
+                    new Monster(410, 100, spawnPoints)
                 ],
                 door: new Door(
                     GATE_X, WALL_THICKNESS, GATE_W, WORLD_H - WALL_THICKNESS * 2,
-                    { mode: "combinedTarget", target: 0 }
+                    { mode: "equal" }
                 ),
                 key: new Key(650, 270),
                 goal: new Goal(870, 210, 60, 120),
-                p1Start: { x: 60, y: 240 },
-                p2Start: { x: 60, y: 300 }
+                p1Start,
+                p2Start
             };
         }
     }

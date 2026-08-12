@@ -29,6 +29,26 @@ const Physics = {
         for (const wall of walls) {
             this._resolveCircleRect(entity, wall, "y");
         }
+
+        // ---- SETTLE PASSES ----
+        // The two blocks above resolve movement against walls one
+        // axis at a time — that's what lets an entity slide along a
+        // wall instead of sticking to it. But at a concave corner
+        // (two walls meeting near a right angle), pushing an entity
+        // out of wall A can shove it straight into wall B, and
+        // nothing re-checks that. Without another look, the entity
+        // can end up glitched/embedded right at that corner. These
+        // extra resolve-only passes (no additional movement) let the
+        // position converge to somewhere clear of every wall, not
+        // just whichever one was checked last.
+        for (let pass = 0; pass < 3; pass++) {
+            for (const wall of walls) {
+                this._resolveCircleRect(entity, wall, "x");
+            }
+            for (const wall of walls) {
+                this._resolveCircleRect(entity, wall, "y");
+            }
+        }
     },
 
     _resolveCircleRect(entity, rect, axis) {

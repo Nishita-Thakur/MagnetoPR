@@ -5,6 +5,12 @@ const Input = {
     init() {
 
         window.addEventListener("keydown", (e) => {
+
+            const activeTag = document.activeElement && document.activeElement.tagName;
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
+                return;
+            }
+
             this.keys[e.key.toLowerCase()] = true;
 
             if (
@@ -21,6 +27,12 @@ const Input = {
         });
 
         window.addEventListener("keyup", (e) => {
+
+            const activeTag = document.activeElement && document.activeElement.tagName;
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
+                return;
+            }
+
             this.keys[e.key.toLowerCase()] = false;
         });
 
