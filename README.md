@@ -60,7 +60,6 @@ On top of that shared baseline, each level adds its own condition:
 │   └── main.js             # Game loop, state machine, HUD, audio
 └── audio/
     ├── 49447089-game-start-317318.mp3                    # played when a level starts
-    ├── floraphonic-triangle-beep-long-6-185301.mp3        # played when a level is cleared
     ├── freesound_community-wrong-buzzer-6268.mp3          # played when the clock runs out
     └── puyopuyomegafan1234-winner-game-sound-404167.mp3   # played when the final level is won
 ```
